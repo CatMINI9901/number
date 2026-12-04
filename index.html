@@ -1,152 +1,1076 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Infinity Yamabiko</title>
-    <style>
-        :root {
-            --active-color: #00d2d3;
-            --idle-color: #54a0ff;
-            --bg: #1e272e;
+    <title>Reverse Audio Studio - 音声逆再生ツール</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#09090b',
+                            900: '#121215',
+                            800: '#1c1c21',
+                            700: '#27272f',
+                            accent: '#6366f1',
+                            accentHover: '#4f46e5',
+                            reverse: '#ec4899',
+                            reverseHover: '#db2777'
+                        }
+                    }
+                }
+            }
         }
-        body {
-            font-family: 'Courier New', Courier, monospace;
-            background-color: var(--bg);
-            color: #fff;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-        }
-        .status-badge {
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            margin-bottom: 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .status-off { background: #485460; }
-        .status-on { background: var(--active-color); animation: blink 1s infinite; }
-        
-        @keyframes blink {
-            50% { opacity: 0.6; }
-        }
-
-        .display {
-            font-size: 2.5rem;
-            text-align: center;
-            margin: 20px;
-            min-height: 100px;
-            color: var(--active-color);
-            word-break: break-all;
-            padding: 0 20px;
-        }
-
-        #micBtn {
-            width: 100px;
-            height: 100px;
-            border-radius: 50%;
-            border: none;
-            background: var(--idle-color);
-            cursor: pointer;
-            box-shadow: 0 0 30px rgba(84, 160, 255, 0.3);
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        #micBtn.active {
-            background: var(--active-color);
-            transform: scale(1.1);
-            box-shadow: 0 0 50px rgba(0, 210, 211, 0.6);
-        }
-
-        svg { fill: white; width: 40px; height: 40px; }
-
-        .hint {
-            margin-top: 30px;
-            color: #808e9b;
-            font-size: 0.9rem;
-        }
-    </style>
+    </script>
 </head>
-<body>
+<body class="bg-studio-950 text-zinc-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
 
-    <div id="badge" class="status-badge status-off">Standby</div>
-    <div id="display" class="display">Tap to Start</div>
+    <!-- ヘッダー -->
+    <header class="border-b border-zinc-800/80 bg-studio-900/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="rewind" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight text-white leading-none">Reverse Audio Studio</h1>
+                    <p class="text-[11px] text-zinc-400 mt-1">Web Audio API 音声逆再生ワークステーション</p>
+                </div>
+            </div>
+            <button id="helpBtn" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors flex items-center gap-1.5 text-sm">
+                <i data-lucide="help-circle" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">使い方</span>
+            </button>
+        </div>
+    </header>
 
-    <button id="micBtn">
-        <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
-    </button>
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
-    <div class="hint">もう一度押すまで、ずっとあなたのマネをします。</div>
+        <!-- 通知・エラーメッセージエリア（alertの代替） -->
+        <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-<script>
-    const micBtn = document.getElementById('micBtn');
-    const badge = document.getElementById('badge');
-    const display = document.getElementById('display');
+        <!-- 入力セクション（録音 ＆ ファイルアップロード） -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            
+            <!-- 1. マイク録音カード -->
+            <div class="bg-studio-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-semibold text-base flex items-center gap-2 text-zinc-100">
+                            <i data-lucide="mic" class="w-4 h-4 text-rose-400"></i>
+                            マイクから録音
+                        </h2>
+                        <span id="recStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 font-medium">待機中</span>
+                    </div>
+                    
+                    <!-- リアルタイムレベルメーター＆タイマー -->
+                    <div class="bg-studio-950 border border-zinc-800/80 rounded-xl p-4 mb-5 flex flex-col items-center justify-center relative overflow-hidden h-28">
+                        <canvas id="micLevelCanvas" class="w-full h-12 rounded"></canvas>
+                        <div id="recTimer" class="font-mono text-2xl font-bold tracking-wider text-zinc-300 mt-1">00:00.0</div>
+                    </div>
+                </div>
 
-    let isListening = false;
+                <button id="recordBtn" class="w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white shadow-lg shadow-rose-600/20">
+                    <span id="recordBtnIcon" class="w-3 h-3 rounded-full bg-white"></span>
+                    <span id="recordBtnText">録音開始</span>
+                </button>
+            </div>
 
-    // 音声認識の設定
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
+            <!-- 2. ファイルアップロードカード -->
+            <div class="bg-studio-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-semibold text-base flex items-center gap-2 text-zinc-100">
+                            <i data-lucide="file-audio" class="w-4 h-4 text-indigo-400"></i>
+                            オーディオファイル読込
+                        </h2>
+                        <span class="text-xs text-zinc-500">MP3, WAV, OGG, M4A</span>
+                    </div>
 
-    recognition.lang = 'en-US'; 
-    recognition.continuous = true; // ずっと聞き続ける設定
-    recognition.interimResults = false;
+                    <!-- ドラッグ＆ドロップエリア -->
+                    <label id="dropZone" for="audioFileInput" class="border-2 border-dashed border-zinc-700 hover:border-indigo-500 bg-studio-950/60 hover:bg-indigo-950/10 rounded-xl p-4 h-28 mb-5 flex flex-col items-center justify-center cursor-pointer transition-all group text-center">
+                        <i data-lucide="upload-cloud" class="w-7 h-7 text-zinc-400 group-hover:text-indigo-400 mb-1.5 transition-colors"></i>
+                        <p class="text-sm font-medium text-zinc-300 group-hover:text-white">クリックしてファイルを選択</p>
+                        <p class="text-xs text-zinc-500 mt-0.5">またはここにファイルをドラッグ＆ドロップ</p>
+                        <input type="file" id="audioFileInput" accept="audio/*" class="hidden">
+                    </label>
+                </div>
 
-    // 音声合成
-    const synth = window.speechSynthesis;
+                <div class="flex items-center justify-between text-xs text-zinc-400 bg-studio-950 px-3.5 py-2.5 rounded-xl border border-zinc-800/80">
+                    <span class="truncate max-w-[200px] sm:max-w-[240px]" id="fileNameDisplay">ファイル未選択</span>
+                    <span id="audioDurationBadge" class="font-mono text-zinc-500">--:--</span>
+                </div>
+            </div>
+        </section>
 
-    function echo(text) {
-        const uttr = new SpeechSynthesisUtterance(text);
-        uttr.lang = recognition.lang;
-        uttr.rate = 1.0;
-        uttr.pitch = 1.5; // 少し高めのやまびこボイス
-        synth.speak(uttr);
-    }
+        <!-- 波形ビジュアライザー＆再生コントロールセクション -->
+        <section id="studioDeck" class="bg-studio-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-xl transition-opacity duration-300 opacity-50 pointer-events-none">
+            
+            <!-- デッキヘッダー：モード切替 ＆ ダウンロード -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-800">
+                <!-- 再生方向モード切替タブ -->
+                <div class="inline-flex p-1 bg-studio-950 rounded-xl border border-zinc-800 self-start">
+                    <button id="modeReverseBtn" class="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all bg-pink-600 text-white shadow-md">
+                        <i data-lucide="rewind" class="w-4 h-4"></i>
+                        逆再生モード
+                    </button>
+                    <button id="modeNormalBtn" class="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-zinc-400 hover:text-white">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        通常再生モード
+                    </button>
+                </div>
 
-    recognition.onresult = (event) => {
-        const lastIndex = event.results.length - 1;
-        const transcript = event.results[lastIndex][0].transcript;
-        
-        display.textContent = transcript;
-        echo(transcript);
-    };
+                <!-- ダウンロードボタン -->
+                <button id="downloadBtn" class="py-2.5 px-4 rounded-xl text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                    <i data-lucide="download" class="w-4 h-4 text-pink-400"></i>
+                    <span>逆再生音声をWAV保存</span>
+                </button>
+            </div>
 
-    // 万が一エラーで止まっても、ON状態なら再起動する
-    recognition.onend = () => {
-        if (isListening) {
-            recognition.start();
+            <!-- 波形ビジュアライザー（シークバー兼用） -->
+            <div class="my-6">
+                <div class="flex items-center justify-between text-xs text-zinc-400 mb-2 font-mono">
+                    <span id="currentTimeDisplay">00:00.00</span>
+                    <span id="waveformModeLabel" class="font-sans font-medium text-pink-400 flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-pink-500 inline-block"></span>
+                        逆再生波形を表示中（クリックでシーク）
+                    </span>
+                    <span id="totalTimeDisplay">00:00.00</span>
+                </div>
+                
+                <div id="waveformContainer" class="relative w-full h-36 sm:h-44 bg-studio-950 rounded-xl border border-zinc-800 overflow-hidden cursor-pointer group select-none">
+                    <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+                    <!-- ホバー時のシークガイドライン -->
+                    <div id="hoverLine" class="hidden absolute top-0 bottom-0 w-px bg-white/30 pointer-events-none"></div>
+                </div>
+            </div>
+
+            <!-- トランスポート＆エフェクトコントロール -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center pt-2">
+                
+                <!-- 再生・一時停止・停止・ループボタン (5カラム) -->
+                <div class="lg:col-span-5 flex items-center justify-center sm:justify-start gap-3">
+                    <button id="playPauseBtn" class="h-12 px-6 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-pink-600 hover:bg-pink-500 text-white shadow-lg shadow-pink-600/20 transition-all active:scale-95 flex-1 sm:flex-initial">
+                        <i id="playPauseIcon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+                        <span id="playPauseText">逆再生</span>
+                    </button>
+
+                    <button id="stopBtn" class="h-12 w-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center justify-center border border-zinc-700 transition-all active:scale-95" title="停止（先頭へ戻る）">
+                        <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                    </button>
+
+                    <button id="loopBtn" class="h-12 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 flex items-center justify-center gap-1.5 border border-zinc-700 transition-all text-sm font-medium" title="ループ再生切替">
+                        <i data-lucide="repeat" class="w-4 h-4"></i>
+                        <span>ループ</span>
+                    </button>
+                </div>
+
+                <!-- 再生速度（ピッチ・スピード）調整スライダー (7カラム) -->
+                <div class="lg:col-span-7 bg-studio-950 border border-zinc-800/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div class="flex items-center justify-between sm:justify-start gap-2 min-w-[130px]">
+                        <span class="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                            <i data-lucide="gauge" class="w-4 h-4 text-indigo-400"></i>
+                            再生速度
+                        </span>
+                        <span id="speedValueBadge" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-zinc-800 text-indigo-300">1.00x</span>
+                    </div>
+
+                    <div class="flex items-center gap-3 flex-1">
+                        <span class="text-[11px] font-mono text-zinc-500">0.5x</span>
+                        <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.05" value="1.0" class="w-full h-2 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                        <span class="text-[11px] font-mono text-zinc-500">2.0x</span>
+                    </div>
+
+                    <button id="resetSpeedBtn" class="text-xs text-zinc-400 hover:text-white px-2 py-1 rounded bg-zinc-800/80 hover:bg-zinc-700 transition-colors self-end sm:self-center">
+                        1.0xに戻す
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 使い方モーダル -->
+    <div id="helpModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-studio-900 border border-zinc-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-pink-400"></i>
+                    Reverse Audio Studio の使い方
+                </h3>
+                <button id="closeHelpBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-sm text-zinc-300 leading-relaxed">
+                <div class="p-3 rounded-xl bg-studio-950 border border-zinc-800/80">
+                    <p class="font-semibold text-white mb-1">1. 音声を用意する</p>
+                    <p class="text-zinc-400 text-xs">「録音開始」ボタンでマイクから直接声を録音するか、お手持ちの音声ファイル（MP3/WAV等）をドラッグ＆ドロップで読み込みます。</p>
+                </div>
+                <div class="p-3 rounded-xl bg-studio-950 border border-zinc-800/80">
+                    <p class="font-semibold text-white mb-1">2. 逆再生＆波形シーク</p>
+                    <p class="text-zinc-400 text-xs">読み込むと自動的に逆再生用データが生成されます。波形をクリックすると好きな位置から再生でき、「通常再生モード」と切り替えて聴き比べることも可能です。</p>
+                </div>
+                <div class="p-3 rounded-xl bg-studio-950 border border-zinc-800/80">
+                    <p class="font-semibold text-white mb-1">3. 速度調整＆WAV保存</p>
+                    <p class="text-zinc-400 text-xs">スライダーで再生速度（0.5倍〜2.0倍）を変更したり、ループ再生ができます。気に入った逆再生音声は「逆再生音声をWAV保存」からダウンロードできます。</p>
+                </div>
+            </div>
+            <div class="pt-2 flex justify-end">
+                <button id="confirmHelpBtn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Lucideアイコン初期化
+        lucide.createIcons();
+
+        // ==========================================
+        // アプリケーション状態管理
+        // ==========================================
+        const state = {
+            audioCtx: null,
+            normalBuffer: null,     // 元のAudioBuffer
+            reverseBuffer: null,    // 反転したAudioBuffer
+            sourceNode: null,       // 現在再生中のAudioBufferSourceNode
+            isPlaying: false,
+            isReverseMode: true,    // true: 逆再生, false: 通常再生
+            isLooping: false,
+            playbackRate: 1.0,
+            
+            // 再生位置トラッキング用
+            pauseOffset: 0,         // 一時停止・シーク位置（バッファ上の秒数）
+            startTime: 0,           // AudioContext.currentTime の基準点
+            animFrameId: null,
+
+            // 録音関連
+            mediaRecorder: null,
+            audioChunks: [],
+            isRecording: false,
+            recStream: null,
+            recAnalyser: null,
+            recAnimId: null,
+            recStartTime: 0,
+            recTimerInterval: null
+        };
+
+        // ==========================================
+        // DOM要素の取得
+        // ==========================================
+        const els = {
+            recordBtn: document.getElementById('recordBtn'),
+            recordBtnIcon: document.getElementById('recordBtnIcon'),
+            recordBtnText: document.getElementById('recordBtnText'),
+            recStatusBadge: document.getElementById('recStatusBadge'),
+            recTimer: document.getElementById('recTimer'),
+            micLevelCanvas: document.getElementById('micLevelCanvas'),
+
+            dropZone: document.getElementById('dropZone'),
+            audioFileInput: document.getElementById('audioFileInput'),
+            fileNameDisplay: document.getElementById('fileNameDisplay'),
+            audioDurationBadge: document.getElementById('audioDurationBadge'),
+
+            studioDeck: document.getElementById('studioDeck'),
+            modeReverseBtn: document.getElementById('modeReverseBtn'),
+            modeNormalBtn: document.getElementById('modeNormalBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+
+            waveformContainer: document.getElementById('waveformContainer'),
+            waveformCanvas: document.getElementById('waveformCanvas'),
+            hoverLine: document.getElementById('hoverLine'),
+            waveformModeLabel: document.getElementById('waveformModeLabel'),
+            currentTimeDisplay: document.getElementById('currentTimeDisplay'),
+            totalTimeDisplay: document.getElementById('totalTimeDisplay'),
+
+            playPauseBtn: document.getElementById('playPauseBtn'),
+            playPauseIcon: document.getElementById('playPauseIcon'),
+            playPauseText: document.getElementById('playPauseText'),
+            stopBtn: document.getElementById('stopBtn'),
+            loopBtn: document.getElementById('loopBtn'),
+
+            speedSlider: document.getElementById('speedSlider'),
+            speedValueBadge: document.getElementById('speedValueBadge'),
+            resetSpeedBtn: document.getElementById('resetSpeedBtn'),
+
+            helpBtn: document.getElementById('helpBtn'),
+            helpModal: document.getElementById('helpModal'),
+            closeHelpBtn: document.getElementById('closeHelpBtn'),
+            confirmHelpBtn: document.getElementById('confirmHelpBtn'),
+            toastContainer: document.getElementById('toastContainer')
+        };
+
+        // ==========================================
+        // トースト通知システム（alert代替）
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-zinc-800 border-zinc-700 text-zinc-100',
+                success: 'bg-emerald-950/90 border-emerald-700 text-emerald-200',
+                error: 'bg-rose-950/90 border-rose-700 text-rose-200'
+            };
+            const icons = {
+                info: 'info',
+                success: 'check-circle-2',
+                error: 'alert-circle'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-sm transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+
+            els.toastContainer.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            // アニメーション表示
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            // 自動消去
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
         }
-    };
 
-    micBtn.addEventListener('click', () => {
-        if (!isListening) {
-            // ONにする
-            isListening = true;
-            recognition.start();
-            micBtn.classList.add('active');
-            badge.textContent = "Listening...";
-            badge.className = "status-badge status-on";
-            display.textContent = "I'm listening...";
-        } else {
-            // OFFにする
-            isListening = false;
-            recognition.stop();
-            synth.cancel();
-            micBtn.classList.remove('active');
-            badge.textContent = "Standby";
-            badge.className = "status-badge status-off";
-            display.textContent = "Stopped";
+        // ==========================================
+        // AudioContext の初期化
+        // ==========================================
+        function ensureAudioContext() {
+            if (!state.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                state.audioCtx = new AudioCtx();
+            }
+            if (state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume();
+            }
+            return state.audioCtx;
         }
-    });
-</script>
+
+        // ==========================================
+        // 逆再生バッファの生成（コアアルゴリズム）
+        // ==========================================
+        function createReversedBuffer(audioBuffer) {
+            const ctx = ensureAudioContext();
+            const numChannels = audioBuffer.numberOfChannels;
+            const length = audioBuffer.length;
+            const sampleRate = audioBuffer.sampleRate;
+
+            const reversed = ctx.createBuffer(numChannels, length, sampleRate);
+
+            for (let ch = 0; ch < numChannels; ch++) {
+                const srcData = audioBuffer.getChannelData(ch);
+                const dstData = reversed.getChannelData(ch);
+                // サンプルデータを逆順にコピー
+                for (let i = 0; i < length; i++) {
+                    dstData[i] = srcData[length - 1 - i];
+                }
+            }
+            return reversed;
+        }
+
+        // ==========================================
+        // 音声データのデコードとセットアップ
+        // ==========================================
+        async function processAudioArrayBuffer(arrayBuffer, sourceLabel) {
+            try {
+                stopPlayback();
+                const ctx = ensureAudioContext();
+                
+                showToast('音声データを解析・反転処理中...', 'info');
+                const decodedBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+                state.normalBuffer = decodedBuffer;
+                state.reverseBuffer = createReversedBuffer(decodedBuffer);
+                state.pauseOffset = 0;
+
+                // UIの有効化と情報更新
+                els.studioDeck.classList.remove('opacity-50', 'pointer-events-none');
+                els.fileNameDisplay.textContent = sourceLabel;
+                const formattedTotal = formatTime(decodedBuffer.duration);
+                els.audioDurationBadge.textContent = formattedTotal;
+                els.totalTimeDisplay.textContent = formattedTotal;
+                els.currentTimeDisplay.textContent = formatTime(0);
+
+                // デフォルトで逆再生モードを選択状態にする
+                setPlaybackMode(true);
+                drawWaveform();
+                showToast('逆再生の準備が完了しました！', 'success');
+            } catch (err) {
+                console.error('Audio decode error:', err);
+                showToast('音声ファイルの読み込みに失敗しました。対応形式か確認してください。', 'error');
+            }
+        }
+
+        // ==========================================
+        // 1. マイク録音機能
+        // ==========================================
+        els.recordBtn.addEventListener('click', async () => {
+            if (state.isRecording) {
+                stopRecording();
+            } else {
+                await startRecording();
+            }
+        });
+
+        async function startRecording() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showToast('お使いのブラウザはマイク録音に対応していません。', 'error');
+                    return;
+                }
+
+                stopPlayback();
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                state.recStream = stream;
+
+                // レベルメーター用Analyserの設定
+                const ctx = ensureAudioContext();
+                const source = ctx.createMediaStreamSource(stream);
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                state.recAnalyser = analyser;
+
+                // MediaRecorderの初期化
+                state.audioChunks = [];
+                const mediaRecorder = new MediaRecorder(stream);
+                state.mediaRecorder = mediaRecorder;
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        state.audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(state.audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                    const arrayBuffer = await audioBlob.arrayBuffer();
+                    const timestamp = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+                    await processAudioArrayBuffer(arrayBuffer, `マイク録音 (${timestamp})`);
+                };
+
+                mediaRecorder.start();
+                state.isRecording = true;
+                state.recStartTime = Date.now();
+
+                // UI更新（録音中状態）
+                els.recordBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+                els.recordBtn.classList.add('bg-zinc-700', 'hover:bg-zinc-600', 'ring-2', 'ring-rose-500');
+                els.recordBtnIcon.classList.remove('rounded-full');
+                els.recordBtnIcon.classList.add('rounded-sm', 'bg-rose-500', 'animate-pulse');
+                els.recordBtnText.textContent = '録音を停止して変換';
+                els.recStatusBadge.textContent = '録音中...';
+                els.recStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 font-semibold animate-pulse';
+
+                // タイマー＆メーター描画開始
+                state.recTimerInterval = setInterval(updateRecTimer, 50);
+                drawMicLevel();
+
+            } catch (err) {
+                console.error('Microphone access error:', err);
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    showToast('マイクの使用が許可されていません。ブラウザの設定を確認してください。', 'error');
+                } else {
+                    showToast('マイクの起動に失敗しました: ' + err.message, 'error');
+                }
+            }
+        }
+
+        function stopRecording() {
+            if (!state.isRecording) return;
+            state.isRecording = false;
+
+            if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+                state.mediaRecorder.stop();
+            }
+            if (state.recStream) {
+                state.recStream.getTracks().forEach(track => track.stop());
+            }
+
+            clearInterval(state.recTimerInterval);
+            cancelAnimationFrame(state.recAnimId);
+
+            // UIリセット
+            els.recordBtn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+            els.recordBtn.classList.remove('bg-zinc-700', 'hover:bg-zinc-600', 'ring-2', 'ring-rose-500');
+            els.recordBtnIcon.classList.add('rounded-full');
+            els.recordBtnIcon.classList.remove('rounded-sm', 'bg-rose-500', 'animate-pulse');
+            els.recordBtnText.textContent = '録音開始';
+            els.recStatusBadge.textContent = '待機中';
+            els.recStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 font-medium';
+
+            clearMicCanvas();
+        }
+
+        function updateRecTimer() {
+            const elapsedSec = (Date.now() - state.recStartTime) / 1000;
+            const mins = Math.floor(elapsedSec / 60).toString().padStart(2, '0');
+            const secs = Math.floor(elapsedSec % 60).toString().padStart(2, '0');
+            const tenths = Math.floor((elapsedSec % 1) * 10);
+            els.recTimer.textContent = `${mins}:${secs}.${tenths}`;
+        }
+
+        function drawMicLevel() {
+            if (!state.isRecording || !state.recAnalyser) return;
+
+            const canvas = els.micLevelCanvas;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const bufferLength = state.recAnalyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            state.recAnalyser.getByteFrequencyData(dataArray);
+
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            const barCount = 32;
+            const step = Math.floor(bufferLength / barCount);
+            const barWidth = (rect.width / barCount) - 3;
+
+            for (let i = 0; i < barCount; i++) {
+                const val = dataArray[i * step] / 255;
+                const barHeight = Math.max(4, val * rect.height);
+                const x = i * (barWidth + 3);
+                const y = (rect.height - barHeight) / 2;
+
+                ctx.fillStyle = val > 0.75 ? '#f43f5e' : (val > 0.4 ? '#fb7185' : '#6366f1');
+                ctx.beginPath();
+                ctx.roundRect(x, y, barWidth, barHeight, 2);
+                ctx.fill();
+            }
+
+            state.recAnimId = requestAnimationFrame(drawMicLevel);
+        }
+
+        function clearMicCanvas() {
+            const canvas = els.micLevelCanvas;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // ==========================================
+        // 2. ファイルアップロード（選択 ＆ D&D）
+        // ==========================================
+        els.audioFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleFileSelection(file);
+            e.target.value = ''; // 同じファイルの再選択を許可
+        });
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            els.dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            els.dropZone.addEventListener(eventName, () => {
+                els.dropZone.classList.add('border-indigo-500', 'bg-indigo-950/20');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            els.dropZone.addEventListener(eventName, () => {
+                els.dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/20');
+            });
+        });
+
+        els.dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                handleFileSelection(files[0]);
+            }
+        });
+
+        async function handleFileSelection(file) {
+            if (!file.type.startsWith('audio/') && !file.name.match(/\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i)) {
+                showToast('オーディオファイル（MP3, WAV, OGG, M4Aなど）を選択してください。', 'error');
+                return;
+            }
+            const arrayBuffer = await file.arrayBuffer();
+            await processAudioArrayBuffer(arrayBuffer, file.name);
+        }
+
+        // ==========================================
+        // 3. 再生エンジン（通常 / 逆再生 / 速度 / ループ）
+        // ==========================================
+        function getActiveBuffer() {
+            return state.isReverseMode ? state.reverseBuffer : state.normalBuffer;
+        }
+
+        function startPlayback() {
+            const buffer = getActiveBuffer();
+            if (!buffer) return;
+
+            if (state.isPlaying) {
+                stopSourceNodeOnly();
+            }
+
+            const ctx = ensureAudioContext();
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = state.playbackRate;
+            source.loop = state.isLooping;
+            source.connect(ctx.destination);
+
+            // 再生終了時のハンドリング（ループOFF時）
+            source.onended = () => {
+                if (state.isPlaying && !state.isLooping) {
+                    // 自然終了した場合
+                    const elapsed = (ctx.currentTime - state.startTime) * state.playbackRate;
+                    if (state.pauseOffset + elapsed >= buffer.duration - 0.05) {
+                        state.isPlaying = false;
+                        state.pauseOffset = 0;
+                        updatePlayButtonUI();
+                        drawWaveform();
+                        els.currentTimeDisplay.textContent = formatTime(0);
+                    }
+                }
+            };
+
+            // 末尾に達していた場合は先頭から再生
+            if (state.pauseOffset >= buffer.duration) {
+                state.pauseOffset = 0;
+            }
+
+            state.startTime = ctx.currentTime;
+            source.start(0, state.pauseOffset);
+            state.sourceNode = source;
+            state.isPlaying = true;
+
+            updatePlayButtonUI();
+            startPlaybackLoop();
+        }
+
+        function pausePlayback() {
+            if (!state.isPlaying) return;
+            const ctx = ensureAudioContext();
+            const buffer = getActiveBuffer();
+
+            const elapsed = (ctx.currentTime - state.startTime) * state.playbackRate;
+            state.pauseOffset = (state.pauseOffset + elapsed) % buffer.duration;
+
+            stopSourceNodeOnly();
+            state.isPlaying = false;
+            cancelAnimationFrame(state.animFrameId);
+            updatePlayButtonUI();
+            drawWaveform();
+        }
+
+        function stopPlayback() {
+            stopSourceNodeOnly();
+            state.isPlaying = false;
+            state.pauseOffset = 0;
+            cancelAnimationFrame(state.animFrameId);
+            updatePlayButtonUI();
+            if (getActiveBuffer()) {
+                els.currentTimeDisplay.textContent = formatTime(0);
+                drawWaveform();
+            }
+        }
+
+        function stopSourceNodeOnly() {
+            if (state.sourceNode) {
+                try {
+                    state.sourceNode.onended = null;
+                    state.sourceNode.stop();
+                    state.sourceNode.disconnect();
+                } catch (e) { /* ignore already stopped */ }
+                state.sourceNode = null;
+            }
+        }
+
+        function getCurrentPlaybackPosition() {
+            const buffer = getActiveBuffer();
+            if (!buffer) return 0;
+            if (!state.isPlaying) return state.pauseOffset;
+
+            const ctx = ensureAudioContext();
+            const elapsed = (ctx.currentTime - state.startTime) * state.playbackRate;
+            const pos = state.pauseOffset + elapsed;
+            return state.isLooping ? (pos % buffer.duration) : Math.min(pos, buffer.duration);
+        }
+
+        function startPlaybackLoop() {
+            cancelAnimationFrame(state.animFrameId);
+            function tick() {
+                if (!state.isPlaying) return;
+                const pos = getCurrentPlaybackPosition();
+                els.currentTimeDisplay.textContent = formatTime(pos);
+                drawWaveform();
+                state.animFrameId = requestAnimationFrame(tick);
+            }
+            state.animFrameId = requestAnimationFrame(tick);
+        }
+
+        // 再生モード切替（逆再生 / 通常再生）
+        function setPlaybackMode(isReverse) {
+            if (state.isReverseMode === isReverse && getActiveBuffer()) return;
+
+            const wasPlaying = state.isPlaying;
+            const buffer = getActiveBuffer();
+            
+            // 再生位置を反転対応させる（耳で聴いている箇所の連続性を保つ）
+            if (buffer) {
+                const currentPos = getCurrentPlaybackPosition();
+                state.pauseOffset = Math.max(0, buffer.duration - currentPos);
+            }
+
+            if (wasPlaying) stopSourceNodeOnly();
+            state.isReverseMode = isReverse;
+
+            // タブとボタンの見た目更新
+            if (isReverse) {
+                els.modeReverseBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all bg-pink-600 text-white shadow-md';
+                els.modeNormalBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-zinc-400 hover:text-white';
+                els.waveformModeLabel.innerHTML = `<span class="w-2 h-2 rounded-full bg-pink-500 inline-block"></span> 逆再生波形を表示中（クリックでシーク）`;
+                els.waveformModeLabel.className = 'font-sans font-medium text-pink-400 flex items-center gap-1';
+                els.playPauseBtn.className = 'h-12 px-6 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-pink-600 hover:bg-pink-500 text-white shadow-lg shadow-pink-600/20 transition-all active:scale-95 flex-1 sm:flex-initial';
+            } else {
+                els.modeNormalBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all bg-indigo-600 text-white shadow-md';
+                els.modeReverseBtn.className = 'px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all text-zinc-400 hover:text-white';
+                els.waveformModeLabel.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 通常波形を表示中（クリックでシーク）`;
+                els.waveformModeLabel.className = 'font-sans font-medium text-indigo-400 flex items-center gap-1';
+                els.playPauseBtn.className = 'h-12 px-6 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition-all active:scale-95 flex-1 sm:flex-initial';
+            }
+
+            updatePlayButtonUI();
+            if (wasPlaying) {
+                startPlayback();
+            } else {
+                els.currentTimeDisplay.textContent = formatTime(state.pauseOffset);
+                drawWaveform();
+            }
+        }
+
+        function updatePlayButtonUI() {
+            const label = state.isReverseMode ? '逆再生' : '通常再生';
+            if (state.isPlaying) {
+                els.playPauseIcon.setAttribute('data-lucide', 'pause');
+                els.playPauseText.textContent = '一時停止';
+            } else {
+                els.playPauseIcon.setAttribute('data-lucide', 'play');
+                els.playPauseText.textContent = label;
+            }
+            lucide.createIcons({ root: els.playPauseBtn });
+        }
+
+        // コントロールイベントリスナー
+        els.modeReverseBtn.addEventListener('click', () => setPlaybackMode(true));
+        els.modeNormalBtn.addEventListener('click', () => setPlaybackMode(false));
+
+        els.playPauseBtn.addEventListener('click', () => {
+            if (state.isPlaying) {
+                pausePlayback();
+            } else {
+                startPlayback();
+            }
+        });
+
+        els.stopBtn.addEventListener('click', stopPlayback);
+
+        els.loopBtn.addEventListener('click', () => {
+            state.isLooping = !state.isLooping;
+            if (state.sourceNode) {
+                state.sourceNode.loop = state.isLooping;
+            }
+            if (state.isLooping) {
+                els.loopBtn.classList.remove('bg-zinc-800', 'text-zinc-400', 'border-zinc-700');
+                els.loopBtn.classList.add('bg-indigo-600/20', 'text-indigo-300', 'border-indigo-500/50');
+            } else {
+                els.loopBtn.classList.add('bg-zinc-800', 'text-zinc-400', 'border-zinc-700');
+                els.loopBtn.classList.remove('bg-indigo-600/20', 'text-indigo-300', 'border-indigo-500/50');
+            }
+        });
+
+        // 再生速度スライダー
+        els.speedSlider.addEventListener('input', (e) => {
+            const newRate = parseFloat(e.target.value);
+            if (state.isPlaying) {
+                // 速度変更前に現在位置を確定して基準時間を更新
+                const ctx = ensureAudioContext();
+                const buffer = getActiveBuffer();
+                const elapsed = (ctx.currentTime - state.startTime) * state.playbackRate;
+                state.pauseOffset = (state.pauseOffset + elapsed) % buffer.duration;
+                state.startTime = ctx.currentTime;
+            }
+            state.playbackRate = newRate;
+            els.speedValueBadge.textContent = newRate.toFixed(2) + 'x';
+            if (state.sourceNode) {
+                state.sourceNode.playbackRate.value = newRate;
+            }
+        });
+
+        els.resetSpeedBtn.addEventListener('click', () => {
+            els.speedSlider.value = 1.0;
+            els.speedSlider.dispatchEvent(new Event('input'));
+        });
+
+        // ==========================================
+        // 4. 波形ビジュアライザー ＆ シーク機能
+        // ==========================================
+        function drawWaveform() {
+            const buffer = getActiveBuffer();
+            const canvas = els.waveformCanvas;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const width = rect.width;
+            const height = rect.height;
+            ctx.clearRect(0, 0, width, height);
+
+            // 中央の基準線
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            if (!buffer) return;
+
+            const channelData = buffer.getChannelData(0);
+            const totalSamples = channelData.length;
+            const barWidth = 3;
+            const gap = 1.5;
+            const stepWidth = barWidth + gap;
+            const barCount = Math.floor(width / stepWidth);
+            const samplesPerBar = Math.floor(totalSamples / barCount);
+
+            const currentPos = getCurrentPlaybackPosition();
+            const progressRatio = buffer.duration > 0 ? (currentPos / buffer.duration) : 0;
+            const playheadX = progressRatio * width;
+
+            // カラーパレット設定（逆再生はピンク系、通常再生はインディゴ系）
+            const playedColor = state.isReverseMode ? '#ec4899' : '#6366f1';
+            const unplayedColor = state.isReverseMode ? 'rgba(236, 72, 153, 0.28)' : 'rgba(99, 102, 241, 0.28)';
+
+            for (let i = 0; i < barCount; i++) {
+                let min = 1.0;
+                let max = -1.0;
+                const startSample = i * samplesPerBar;
+                const endSample = Math.min(startSample + samplesPerBar, totalSamples);
+
+                // 間引きサンプリングで高速かつ正確にピークを抽出
+                const stride = Math.max(1, Math.floor((endSample - startSample) / 64));
+                for (let j = startSample; j < endSample; j += stride) {
+                    const val = channelData[j];
+                    if (val < min) min = val;
+                    if (val > max) max = val;
+                }
+
+                const amplitude = Math.max(0.03, (max - min) / 2);
+                const barHeight = Math.min(height * 0.88, amplitude * height * 0.92);
+                const x = i * stepWidth;
+                const y = (height - barHeight) / 2;
+
+                ctx.fillStyle = x <= playheadX ? playedColor : unplayedColor;
+                ctx.beginPath();
+                ctx.roundRect(x, y, barWidth, barHeight, 1.5);
+                ctx.fill();
+            }
+
+            // 再生ヘッド（現在位置ライン）の描画
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(playheadX, 0);
+            ctx.lineTo(playheadX, height);
+            ctx.stroke();
+        }
+
+        // 波形クリック・タッチでのシーク操作
+        function seekToClientX(clientX) {
+            const buffer = getActiveBuffer();
+            if (!buffer) return;
+
+            const rect = els.waveformContainer.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            const newTime = ratio * buffer.duration;
+
+            const wasPlaying = state.isPlaying;
+            if (wasPlaying) {
+                stopSourceNodeOnly();
+            }
+            state.pauseOffset = newTime;
+            els.currentTimeDisplay.textContent = formatTime(newTime);
+            drawWaveform();
+
+            if (wasPlaying) {
+                startPlayback();
+            }
+        }
+
+        els.waveformContainer.addEventListener('click', (e) => {
+            seekToClientX(e.clientX);
+        });
+
+        els.waveformContainer.addEventListener('mousemove', (e) => {
+            const rect = els.waveformContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            els.hoverLine.style.left = `${x}px`;
+            els.hoverLine.classList.remove('hidden');
+        });
+
+        els.waveformContainer.addEventListener('mouseleave', () => {
+            els.hoverLine.classList.add('hidden');
+        });
+
+        // ==========================================
+        // 5. 逆再生音声のWAVエンコード＆ダウンロード
+        // ==========================================
+        els.downloadBtn.addEventListener('click', () => {
+            if (!state.reverseBuffer) return;
+
+            try {
+                const wavBlob = audioBufferToWav(state.reverseBuffer);
+                const url = URL.createObjectURL(wavBlob);
+                const a = document.createElement('a');
+                const baseName = els.fileNameDisplay.textContent.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9ぁ-んァ-ヶ一-龠_-]/g, '_');
+                a.href = url;
+                a.download = `${baseName || 'audio'}_reversed.wav`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast('逆再生WAVファイルのダウンロードを開始しました！', 'success');
+            } catch (err) {
+                console.error('WAV export error:', err);
+                showToast('WAVファイルの生成に失敗しました。', 'error');
+            }
+        });
+
+        // AudioBuffer -> 16-bit PCM WAV Blob エンコーダー
+        function audioBufferToWav(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const sampleRate = buffer.sampleRate;
+            const format = 1; // PCM
+            const bitDepth = 16;
+
+            const bytesPerSample = bitDepth / 8;
+            const blockAlign = numChannels * bytesPerSample;
+            const dataLength = buffer.length * blockAlign;
+            const arrayBuffer = new ArrayBuffer(44 + dataLength);
+            const view = new DataView(arrayBuffer);
+
+            function writeString(offset, str) {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            }
+
+            // RIFFヘッダー
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataLength, true);
+            writeString(8, 'WAVE');
+
+            // fmtチャンク
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * blockAlign, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitDepth, true);
+
+            // dataチャンク
+            writeString(36, 'data');
+            view.setUint32(40, dataLength, true);
+
+            // インターリーブ書き込み
+            const channels = [];
+            for (let ch = 0; ch < numChannels; ch++) {
+                channels.push(buffer.getChannelData(ch));
+            }
+
+            let offset = 44;
+            for (let i = 0; i < buffer.length; i++) {
+                for (let ch = 0; ch < numChannels; ch++) {
+                    const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+                    const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                    view.setInt16(offset, intSample, true);
+                    offset += 2;
+                }
+            }
+
+            return new Blob([arrayBuffer], { type: 'audio/wav' });
+        }
+
+        // ==========================================
+        // ユーティリティ＆イベント
+        // ==========================================
+        function formatTime(seconds) {
+            if (!isFinite(seconds) || seconds < 0) return '00:00.00';
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+            const hundredths = Math.floor((seconds % 1) * 100).toString().padStart(2, '0');
+            return `${mins}:${secs}.${hundredths}`;
+        }
+
+        // モーダル制御
+        els.helpBtn.addEventListener('click', () => els.helpModal.classList.remove('hidden'));
+        els.closeHelpBtn.addEventListener('click', () => els.helpModal.classList.add('hidden'));
+        els.confirmHelpBtn.addEventListener('click', () => els.helpModal.classList.add('hidden'));
+        els.helpModal.addEventListener('click', (e) => {
+            if (e.target === els.helpModal) els.helpModal.classList.add('hidden');
+        });
+
+        // キーボードショートカット（Spaceで再生/一時停止）
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && getActiveBuffer() && document.activeElement.tagName !== 'BUTTON') {
+                e.preventDefault();
+                if (state.isPlaying) pausePlayback();
+                else startPlayback();
+            }
+        });
+
+        // ウィンドウリサイズ時の波形再描画
+        window.addEventListener('resize', () => {
+            drawWaveform();
+        });
+
+        // 初期描画
+        window.addEventListener('load', () => {
+            drawWaveform();
+        });
+    </script>
 </body>
 </html>
